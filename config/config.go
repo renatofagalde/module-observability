@@ -18,7 +18,7 @@ func Default() Config {
 		MaxBodyBytes:       16 * 1024, // 16KB
 		LogHeaders:         true,
 		MaskedHeaders:      []string{"authorization", "cookie", "set-cookie", "x-api-key"},
-		SkipBodyPaths:      []string{"/tokens", "/tokens/", "/tokens/verify", "/login", "/oauth", "/oauth2"},
+		SkipBodyPaths:      []string{""}, //[]string{"/tokens", "/tokens/", "/tokens/verify", "/login", "/oauth", "/oauth2"},
 		OnlyLogBodyOnError: false,
 		RequestIDHeader:    "X-Request-ID",
 	}
