@@ -28,6 +28,6 @@ func (l *stdLogger) print(level, msg string, fields Fields) {
 		payload[k] = v
 	}
 
-	b, _ := json.Marshal(payload)
+	b, _ := json.MarshalIndent(payload, "", "  ")
 	fmt.Println(string(b))
 }
