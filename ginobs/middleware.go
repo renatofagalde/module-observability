@@ -52,7 +52,7 @@ func Middleware(cfg config.Config, log logger.Logger) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		start := time.Now()
+		startedAt := time.Now()
 		ctx := context.Background()
 
 		rid := requestid.NormalizeOrGenerate(c.GetHeader(cfg.RequestIDHeader))
@@ -77,30 +77,42 @@ func Middleware(cfg config.Config, log logger.Logger) gin.HandlerFunc {
 
 		c.Next()
 
-		latency := time.Since(start)
+		finishedAt := time.Now()
+		duration := finishedAt.Sub(startedAt)
 		status := c.Writer.Status()
-
-		fields := logger.Fields{
-			"request_id": rid,
-			"method":     c.Request.Method,
-			"path":       path,
-			"status":     status,
-			"latency_ms": float64(latency.Microseconds()) / 1000.0,
-			"ip":         c.ClientIP(),
-		}
-
-		if cfg.LogHeaders {
-			fields["headers"] = redact.Headers(c.Request.Header, cfg.MaskedHeaders)
-		}
 
 		logBodies := !skipBody && (!cfg.OnlyLogBodyOnError || status >= 400)
 
+		req := map[string]any{
+			"id":     rid,
+			"method": c.Request.Method,
+			"path":   path,
+			"ip":     c.ClientIP(),
+		}
+
+		if cfg.LogHeaders {
+			req["headers"] = redact.Headers(c.Request.Header, cfg.MaskedHeaders)
+		}
 		if logBodies && cfg.LogRequestBody {
-			fields["request_body"] = redact.Body(reqBody)
+			req["body"] = redact.Body(reqBody)
+		}
+
+		resp := map[string]any{
+			"status": status,
 		}
 		if logBodies && cfg.LogResponseBody && respBuf != nil {
 			respBody := clampBody(respBuf.Bytes(), cfg.MaxBodyBytes)
-			fields["response_body"] = redact.Body(respBody)
+			resp["body"] = redact.Body(respBody)
+		}
+
+		fields := logger.Fields{
+			"timestamp": map[string]any{
+				"started_at":  startedAt.Format(time.RFC3339Nano),
+				"finished_at": finishedAt.Format(time.RFC3339Nano),
+				"duration_ms": float64(duration.Microseconds()) / 1000.0,
+			},
+			"request":  req,
+			"response": resp,
 		}
 
 		if status >= 400 {
